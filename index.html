@@ -460,7 +460,7 @@ function dayView(c,dayId){
   h+='<h2 style="font-size:34px;font-weight:800">Edit day</h2><div style="color:var(--mut);font-size:14px;margin-top:4px">Changes apply to every cycle. Logged history is kept.</div>';
   h+='<div class="hcard"><div class="lbl" style="margin-bottom:6px">Day name</div><div class="edrow" style="margin-top:0"><input data-dayname="'+d.id+'" value="'+esc(d.name)+'"></div>';
   h+='<div class="lbl" style="margin:16px 0 0">Exercises</div>'+exEditRows(d)+'<button class="addset" data-addex="'+d.id+'">+ Add exercise</button></div>';
-  h+='<button class="big" id="editdone" style="margin-top:18px">Done editing</button><button class="big danger" data-rmday="'+d.id+'">Remove this day</button>';
+  h+='<button class="big" id="editdone" style="margin-top:18px">Done editing</button><button class="big ghost" data-dupday="'+d.id+'">⧉ Duplicate this day</button><button class="big danger" data-rmday="'+d.id+'">Remove this day</button>';
   return h;
  }
  h+='<div class="dayhead"><div style="width:6px;height:34px;border-radius:6px;background:var(--'+d.color+')"></div><h2>'+esc(d.name)+'</h2></div>';
@@ -658,6 +658,9 @@ function doMove(fromId,exId,toId){var fd=day(fromId),td=day(toId),x=fd.exercises
  // move the current cycle's unfinished entry too, so in-progress sets follow it
  var cur=S.log[S.cycle];if(cur&&cur[fromId]&&cur[fromId].ex[exId]&&!(cur[toId]&&cur[toId].ex[exId])){var e=cur[fromId].ex[exId];delete cur[fromId].ex[exId];entry(S.cycle,toId,null,true).ex[exId]=e}
  save(x.name+' → '+td.name);var sy=window.scrollY;render();window.scrollTo(0,sy)}
+function dupDay(id){var d=day(id);if(!d||d.rest)return;var used=S.days.map(function(z){return z.color});var col=DCOL.filter(function(c){return used.indexOf(c)<0})[0]||DCOL[WD().length%DCOL.length];var nid='day'+(S.nextId++);
+ var copy={id:nid,name:d.name+' (copy)',color:col,from:S.cycle,exercises:d.exercises.map(function(x){return{id:'e'+(S.nextId++),name:x.name}})};
+ S.days.splice(S.days.indexOf(d)+1,0,copy);save('Duplicated '+d.name);pendingEdit=true;location.hash='c'+S.cycle+'-'+nid}
 function addRest(){var id='rest'+(S.nextId++);S.days.push({id:id,name:'Rest',rest:true,color:'rest',exercises:[]});save('Rest day added');var sy=window.scrollY;render();window.scrollTo(0,sy)}
 function addDay(){textModal('New workout day','e.g. Legs',function(v){var used=S.days.map(function(d){return d.color});var col=DCOL.filter(function(c){return used.indexOf(c)<0})[0]||DCOL[WD().length%DCOL.length];var id='day'+(S.nextId++);S.days.push({id:id,name:v,color:col,exercises:[],from:S.cycle});save('Added '+v);pendingEdit=true;location.hash='c'+S.cycle+'-'+id})}
 function removeDay(id){var d=day(id);if(!d)return;if(!d.rest&&WD().length<=1){toast('Keep at least one workout day');return}if(d.rest){S.days=S.days.filter(function(z){return z.id!==id});save('Rest day removed');var sy0=window.scrollY;render();window.scrollTo(0,sy0);return}modal('Remove '+d.name+'?','It disappears from your cycles. Exercises with history stay under Old exercises in Progress.','Remove',function(){d.exercises.forEach(function(x){if(exHasAny(id,x.id))S.archived.push({id:x.id,name:x.name,day:id})});S.days=S.days.filter(function(z){return z.id!==id});if(!S.oldDays)S.oldDays=[];S.oldDays.push({id:id,name:d.name});save('Removed '+d.name);go('')},true)}
@@ -760,7 +763,7 @@ function settings(){
  var h='<div class="top"><button class="iconbtn" data-go="">'+ICON.back+'</button><div class="brand">Settings</div><div style="width:40px"></div></div><h2 style="font-size:34px;font-weight:800">Settings</h2>';
  h+='<div class="hcard"><div class="lbl" style="margin-bottom:8px">Current cycle</div><div style="display:flex;align-items:center;gap:12px"><button class="sm" data-cadj="-1" style="width:48px;font-size:22px">−</button><div class="cond" style="font-size:30px;font-weight:700;flex:1;text-align:center">Cycle '+S.cycle+'</div><button class="sm" data-cadj="1" style="width:48px;font-size:22px">+</button></div></div>';
  h+='<div class="sect"><span>Your cycle</span><span>'+WD().length+' workouts'+(S.days.length>WD().length?' + '+(S.days.length-WD().length)+' rest':'')+'</span></div>';
- S.days.forEach(function(d,i){if(d.rest){h+='<div class="hcard restcard"><div class="edrow" style="margin-top:0"><input class="dayname" data-dayname="'+d.id+'" value="'+esc(d.name)+'" style="color:var(--mut)"><button class="sm" data-dmv="'+d.id+'|-1">'+ICON.up+'</button><button class="sm" data-dmv="'+d.id+'|1">'+ICON.down+'</button><button class="sm del" data-rmday="'+d.id+'">'+ICON.x+'</button></div></div>';return}h+='<div class="hcard"><div class="edrow" style="margin-top:0"><input class="dayname" data-dayname="'+d.id+'" value="'+esc(d.name)+'" style="color:var(--'+d.color+')"><button class="sm" data-dmv="'+d.id+'|-1">'+ICON.up+'</button><button class="sm" data-dmv="'+d.id+'|1">'+ICON.down+'</button></div>'+exEditRows(d)+'<div style="display:flex;justify-content:space-between"><button class="addset" data-addex="'+d.id+'">+ Add exercise</button><button class="addset" style="color:#d0707a" data-rmday="'+d.id+'">Remove day</button></div></div>'});
+ S.days.forEach(function(d,i){if(d.rest){h+='<div class="hcard restcard"><div class="edrow" style="margin-top:0"><input class="dayname" data-dayname="'+d.id+'" value="'+esc(d.name)+'" style="color:var(--mut)"><button class="sm" data-dmv="'+d.id+'|-1">'+ICON.up+'</button><button class="sm" data-dmv="'+d.id+'|1">'+ICON.down+'</button><button class="sm del" data-rmday="'+d.id+'">'+ICON.x+'</button></div></div>';return}h+='<div class="hcard"><div class="edrow" style="margin-top:0"><input class="dayname" data-dayname="'+d.id+'" value="'+esc(d.name)+'" style="color:var(--'+d.color+')"><button class="sm" data-dmv="'+d.id+'|-1">'+ICON.up+'</button><button class="sm" data-dmv="'+d.id+'|1">'+ICON.down+'</button></div>'+exEditRows(d)+'<div style="display:flex;justify-content:space-between"><button class="addset" data-addex="'+d.id+'">+ Add exercise</button><span style="display:flex;gap:16px"><button class="addset" style="color:#5ab0ff" data-dupday="'+d.id+'">Duplicate</button><button class="addset" style="color:#d0707a" data-rmday="'+d.id+'">Remove day</button></span></div></div>'});
  h+='<div class="row2"><button class="big ghost" id="addday">+ Workout day</button><button class="big ghost" id="addrest">+ Rest day</button></div>';
  if(S.archived.length){h+='<div class="sect"><span>Removed exercises</span></div><div class="hcard"><div style="font-size:13px;color:var(--mut);margin-bottom:4px">Their history stays in Progress. Restore puts one back in its day.</div>';S.archived.forEach(function(a){var dd=day(a.day);h+='<div class="edrow"><div style="flex:1;font-size:15px">'+esc(a.name)+'<div style="font-size:12px;color:var(--mut)">'+esc(dd?dd.name:'')+'</div></div><button class="pill" data-unarch="'+a.id+'">Restore</button></div>'});h+='</div>'}
  h+='<div class="sect"><span>Backup</span></div><div class="hcard"><div style="font-size:14px;color:var(--mut);margin-bottom:10px">Everything is stored on this phone. Download a backup now and then and keep it in Files or iCloud Drive.'+(S.lastBackup?' Last backup: '+new Date(S.lastBackup).toLocaleDateString('en-GB',{day:'numeric',month:'short'})+'.':'')+'</div><div class="row2"><button class="big" id="dlbk">Download backup</button><label class="big ghost" style="text-align:center;margin-top:8px">Restore file<input type="file" accept=".json,application/json" id="impfile" hidden></label></div></div>';
@@ -804,6 +807,7 @@ document.addEventListener('click',function(ev){
  if(t.id==='caddtype'){textModal('New cardio type','e.g. Swimming',function(v){if(S.cardioTypes.indexOf(v)<0)S.cardioTypes.push(v);cdType=v;save();keepForm()});return}
  if(t.id==='cdsave'){cdSave();return}
  if(t.id==='addday'){addDay();return}
+ if(t.dataset.dupday){dupDay(t.dataset.dupday);return}
  if(t.dataset.mvday){var mq=t.dataset.mvday.split('|');moveExModal(mq[0],mq[1]);return}
  if(t.dataset.excuse&&m){var Dq=entry(+m[1],t.dataset.excuse);excuseModal(+m[1],[t.dataset.excuse],Dq&&Dq.excuse);return}
  if(t.dataset.exedit){var xp=t.dataset.exedit.split('|'),Dz=entry(+xp[0],xp[1]);excuseModal(+xp[0],[xp[1]],Dz&&Dz.excuse);return}
@@ -850,6 +854,6 @@ document.addEventListener('click',function(ev){
 render();
 })();
 </script><script>
-var APP_VER="19";
+var APP_VER="20";
 (function(){try{if(!navigator.onLine)return;fetch('./index.html?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.text()}).then(function(t){var m=t.match(/APP_VER="(\d+)"/);if(m&&m[1]!==APP_VER){var k='wct-upd-'+m[1];if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,'1');location.replace('./?v='+m[1])}}).catch(function(){})}catch(e){}})();
 </script></body></html>
